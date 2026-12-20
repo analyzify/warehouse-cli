@@ -54,6 +54,10 @@ No key can touch members and invites, sign-in settings, App settings, email sett
 
 Revoke a key at any time in **Settings ▸ API keys**; it stops at once.
 
+## When the command line cannot do it
+
+Steps that live in a browser, such as a platform's "Allow" page, switching on an API in Google Cloud, or the app's member and sign-in settings, are done in your own signed-in Chrome. An AI assistant can drive it over the Chrome DevTools Protocol: in Claude Code, `claude mcp add chrome-devtools -- npx -y chrome-devtools-mcp@latest`, or use the Claude in Chrome extension. The skill in [`skills/warehouse-onboarding`](skills/warehouse-onboarding/SKILL.md) says when and how, and stops for you on a passkey or "Verify it's you".
+
 ## Versions
 
 Each release here matches a version of the warehouse app (`v2026.12.20.8` = app 2026.12.20.8). A newer CLI works with an older app for the commands both know.

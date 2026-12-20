@@ -68,6 +68,27 @@ Stop polling at OK, or at FAILING (then go to step 5), or after 15 minutes (then
 | "Read the failed days again" | `warehouse jobs load-again …` or the table's read-again command (see `warehouse describe`) |
 | A login refused by the platform | Tell the person which account needs which role on the platform. You cannot grant platform roles |
 
+## When the command line cannot do it: use the browser (Chrome over CDP)
+
+Some steps are not in the command line, on purpose or because they happen on another site. Do them in the person's **own signed-in Chrome**, driven over the Chrome DevTools Protocol (CDP), then go back to the command line:
+
+| Step | Where |
+|---|---|
+| A platform's sign-in page ("Allow", choosing the Google account) | The link `load-data` / `sources sign-in` prints |
+| Switching on an API, billing, IAM in Google Cloud | The link `needs-you` gives, in console.cloud.google.com |
+| Members and invites, sign-in settings, App settings, email, platform apps, API keys | The warehouse app itself (a key can never do these) |
+| Anything the command line refuses with exit 4 (not allowed for a key) | The same page in the warehouse app |
+
+How to get a browser you can drive:
+- **Claude Code:** add the Chrome DevTools MCP server once, `claude mcp add chrome-devtools -- npx -y chrome-devtools-mcp@latest`. It opens or attaches to Chrome and gives you navigate, click, fill and screenshot tools.
+- **Claude in Chrome:** the extension acts in the tab the person has open.
+
+Rules in the browser:
+- Work only in the person's own session. Never type passwords.
+- If a passkey, "Verify it's you", 2-step code or captcha appears, stop. Bring that tab to the front, tell the person exactly what to click, and wait.
+- Take a screenshot before and after anything that changes a setting, and show it in your report.
+- When the browser step is done, return to the command line and check again (`warehouse checks last …` / `warehouse needs-you`) instead of trusting the page.
+
 ## 6. Report
 
 End with one table: product · account · job id · state · days read · what (if anything) still waits on a person, with the exact link and the click needed.
