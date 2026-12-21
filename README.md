@@ -16,7 +16,8 @@ The script picks the right file for your computer, checks its SHA-256 and instal
 ## Log in
 
 1. In your warehouse app: **Settings ▸ API keys ▸ Create API key**. Choose **Write** to onboard and **Read** to only look. Copy the `whk_…` secret; it is shown once.
-2. In a terminal (paste the key at the hidden prompt):
+2. Find your app's address: on warehouse.analyzify.com open your team, then your warehouse, then **Open your app**, and copy the address the browser shows. That address is the `--host`; warehouse.analyzify.com itself is not.
+3. In a terminal (paste the key at the hidden prompt):
 
 ```sh
 warehouse login --host https://<your app address> --profile <name>

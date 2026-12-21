@@ -11,6 +11,7 @@ You work in the client's **Analyzify Data Warehouse** app through the `warehouse
 
 1. Check the CLI: `warehouse version`. If missing, install it: `curl -fsSL https://raw.githubusercontent.com/analyzify/warehouse-cli/main/install.sh | sh`.
 2. Check the login: `warehouse whoami --profile <client> --json`. It needs role `WRITE` to onboard.
+   - **The host is the client's own app address, never warehouse.analyzify.com.** warehouse.analyzify.com is only the setup site where warehouses are created. Each client's app has its own address: on warehouse.analyzify.com open the client's team, then the warehouse, then **Open your app**, and copy the address the browser shows (for example `https://analyzify-<client>-xxxxx.<region>.run.app`). If you do not know it, ask the person for it. Never guess it, and never suggest a client name you were not given.
    - If there is no login, ask the person to create a key in the app (**Settings ▸ API keys ▸ Create API key**, role Write). Then they run `warehouse login --host <app address> --profile <client>` and paste the key at the hidden prompt.
    - Never ask for the key in the chat, never print it, never write it to a file.
 3. Learn the commands: run `warehouse describe` once (or read `llms.txt`). Never guess a command, flag or id.
