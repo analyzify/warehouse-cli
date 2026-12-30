@@ -3,8 +3,8 @@
 > Analyzify Data Warehouse from a terminal: sources, Load data, jobs, checks and activity of one workspace, with a workspace API key.
 
 Sign-in, the server address and the app's own flags are described by `warehouse --help`.
-Every command prints JSON when piped; errors are one JSON line on stderr; exit codes are listed at the end.
-Nothing ever prompts when stdin is not a terminal: pass --yes for commands that ask, and secrets through their --<flag>-stdin flag.
+Every command below prints JSON when piped; every error, the app's own commands' too, is one JSON line on stderr; exit codes are listed at the end.
+The commands below never prompt when stdin is not a terminal: pass --yes for commands that ask, and secrets through their --<flag>-stdin flag.
 
 ## Flags of every generated command
 
@@ -33,30 +33,30 @@ The workspace's accesses.
 
 The workspace's accesses. Never their secrets.
 
-### `warehouse accesses archive ID`
+### `warehouse accesses archive`
 
 Archive an access no source, storage or destination (not archived) uses (record.in_use otherwise, naming them in its records).
 
 Archive an access no source, storage or destination (not archived) uses (record.in_use otherwise, naming them in its records). Archiving twice is not an error.
 
-- `ID` (position 1) string, required
+- `--id` string, required: The access's id
 
-### `warehouse accesses check ID`
+### `warehouse accesses check`
 
 Test an access again (after a role was granted).
 
 Test an access again (after a role was granted). values replace its fields that are not secret (a project to test in); null keeps them.
 
-- `ID` (position 1) string, required
-- `--values` list of json
+- `--id` string, required: The access's id
+- `--values` list of json, JSON, @file or -: Field values that replace the saved ones that are not secret for this check (a project to check in), as JSON [{name, value}]; empty keeps them
 
-### `warehouse accesses get ID`
+### `warehouse accesses get`
 
 One of the workspace's accesses (its own page).
 
 One of the workspace's accesses (its own page). Never its secrets.
 
-- `ID` (position 1) string, required
+- `--id` string, required: The access's id
 
 ### `warehouse accesses list`
 
@@ -66,7 +66,7 @@ One page of the workspace's accesses. Sorts: name, type (type id), state, update
 
 - `--offset` int: How many rows of the whole ordered list come before the page; default 0.
 - `--search` string: Keeps the rows that hold every word of it in the list's searched fields, case ignored; empty keeps every row.
-- `--list-json` object: The whole ListQuery; field flags override its fields
+- `--list-json` JSON, @file or -: The whole ListQuery; field flags override its fields
 
 Paged: --all follows every page, --limit N stops after N items.
 
@@ -76,21 +76,27 @@ Set the note of an access (why it exists, whose it is; empty removes it): plain 
 
 Set the note of an access (why it exists, whose it is; empty removes it): plain text, at most 500 characters (request.invalid over; trimmed). Its secret, name and state stay. Recorded in Activity.
 
-- `--id` string, required
-- `--note` string, required
+- `--id` string, required: The access's id
+- `--note` string, required: The note: plain text, at most 500 characters; empty removes it
 
 ### `warehouse accesses rename`
 
 Rename an access; its secret, state and type stay.
 
-- `--id` string, required
-- `--name` string, required
+- `--id` string, required: The access's id
+- `--name` string, required: The new name
 
-### `warehouse accesses restore ID`
+### `warehouse accesses request-limit`
+
+The request allowance of one of the workspace's accesses, with the requests counted now (its own page); null when no source type that may use it has levels (only a Google OAuth client today, for Google Ads).
+
+- `--id` string, required: The access's id
+
+### `warehouse accesses restore`
 
 Restore an archived access; it is untested until its next test.
 
-- `ID` (position 1) string, required
+- `--id` string, required: The access's id
 
 ### `warehouse accesses save`
 
@@ -98,18 +104,28 @@ Store an access (or replace its secret) and test what it may do, one report per 
 
 Store an access (or replace its secret) and test what it may do, one report per storage and destination type that takes it. A secret file that is not what the type accepts is refused (access.key_invalid) and nothing is stored; a valid one lacking permissions is stored NEEDS_ATTENTION.
 
-- `--id` string: The access whose secret is replaced; null stores a new one. Its type cannot change; an archived one is refused. To rename without the secret, use renameAccess.
-- `--name` string, required
+- `--id` string: The access whose secret is replaced; null stores a new one. Its type cannot change; an archived one is refused. To rename without the secret, use `warehouse accesses rename`.
+- `--name` string, required: The access's name
 - `--type-id` string, required: An AccessType.id.
 - `--skip-test` bool: Development only: save "This computer's Google sign-in" (the runtime identity type) without testing it against its cloud. Refused unless the API runs with its development setup, and for any other type.
-- `--note` string: Its note: plain text (line breaks allowed), at most 500 characters (request.invalid over; trimmed); null or empty for none. A new access only: an access saved again (id) keeps its note; setAccessNote changes it. The same rules as CreateSourceInput.note.
-- `--input-json` object: The whole SaveAccessInput; field flags override its fields
+- `--note` string: Its note: plain text (line breaks allowed), at most 500 characters (request.invalid over; trimmed); null or empty for none. A new access only: an access saved again (id) keeps its note; `warehouse accesses note` changes it. The same rules as CreateSourceInput.note.
+- `--input-json` JSON, @file or -: The whole SaveAccessInput; field flags override its fields
+
+### `warehouse accesses set-request-limit`
+
+Chooses the request allowance of one of the workspace's accesses: a level's name, or "custom" with perDay (1 to 100,000,000).
+
+Chooses the request allowance of one of the workspace's accesses: a level's name, or "custom" with perDay (1 to 100,000,000). Applied to its next request with no restart; recorded in Activity. request.invalid for a level the type does not have, a number with a level, or a custom number out of range.
+
+- `--id` string, required: The access's id
+- `--level` string, required: A level's name of the access type, or custom (with --per-day)
+- `--per-day` int: Requests a day with --level custom: 1 to 100,000,000
 
 ### `warehouse accesses users`
 
 What uses one of the workspace's accesses and is not archived: sources logging in through it, storages and destinations opened with it.
 
-- `--id` string, required
+- `--id` string, required: The access's id
 
 ### `warehouse activity`
 
@@ -117,24 +133,39 @@ The workspace's activity, newest first (of one job, table, run, source, storage,
 
 One page of the workspace's activity, read a page at a time from the database: of one job (with its own events, archived and restored) and/or one of its tables, of one table, of one run, or the events that concern one source, storage, destination or access when named (another workspace's id is not found). With nothing named it is the whole workspace's, which also holds the changes to its members (MEMBER_*, FIRST_OWNER, from the sign-in audit log), paged with the events as one list. Sorts: at; default newest first. Filters: kind (ActivityKind words), severity (Severity words), at (two values, from and to: RFC 3339 times or YYYY-MM-DD days, both included, a day as the end meaning its last instant; "" leaves an end open). Searched: the event's message (a member change's names who did it), and the names of the job, table, source, storage, destination or access it concerns.
 
-- `--job-id` string
-- `--table-id` string
-- `--run-id` string
-- `--source-id` string
-- `--storage-id` string
-- `--destination-id` string
-- `--access-id` string
+- `--job-id` string: The job's id
+- `--table-id` string: The table's id
+- `--run-id` string: The run's id
+- `--source-id` string: The source's id
+- `--storage-id` string: The storage's id
+- `--destination-id` string: The destination's id
+- `--access-id` string: The access's id
 - `--offset` int: How many rows of the whole ordered list come before the page; default 0.
 - `--search` string: Keeps the rows that hold every word of it in the list's searched fields, case ignored; empty keeps every row.
-- `--list-json` object: The whole ListQuery; field flags override its fields
+- `--list-json` JSON, @file or -: The whole ListQuery; field flags override its fields
 
 Paged: --all follows every page, --limit N stops after N items.
 
 ### `warehouse catalog access-types`
 
-Only these access types of the catalog, in its order, as sourceTypes.
+Only these access types of the catalog, in its order, as `warehouse catalog source-types`.
 
-- `--ids` list of string, required
+- `--ids` list of string, required: The ids (comma-separated, or repeat the flag)
+
+### `warehouse catalog search-help`
+
+The help of these source and access types, one entry a row, a page at a time, in the catalog's order, sources first: the Help page's search, which would otherwise read every type's help whole to look through it.
+
+The help of these source and access types, one entry a row, a page at a time, in the catalog's order, sources first: the Help page's search, which would otherwise read every type's help whole to look through it. An entry is a source type itself, one of its login methods, one kind of its data, its settings, or an access type. Search looks in an entry's title and all its help but the steps and links. No sorts or filters.
+
+- `--source-type-ids` list of string, required: The source types' ids (comma-separated, or repeat the flag)
+- `--access-type-ids` list of string, required: The access types' ids (comma-separated, or repeat the flag)
+- `--offset` int: How many rows of the whole ordered list come before the page; default 0.
+- `--limit` int: How many rows the page holds: 1 to 200, default 50.
+- `--search` string: Keeps the rows that hold every word of it in the list's searched fields, case ignored; empty keeps every row.
+- `--list-json` JSON, @file or -: The whole ListQuery; field flags override its fields
+
+`--limit` is the API's argument.
 
 ### `warehouse catalog source-types`
 
@@ -142,8 +173,8 @@ Only these source types of the catalog, in its order (a screen showing one type 
 
 Only these source types of the catalog, in its order (a screen showing one type asks for its forms, data and help alone; the catalog's summary carries the rest). An id the catalog does not have is left out. With data, each type's data holds only the offers of those names, in its order (a page of a job's tables asks the help of the data it shows, never every offer of a type of hundreds); a name the type does not offer is left out; [] keeps none.
 
-- `--ids` list of string, required
-- `--data` list of string
+- `--ids` list of string, required: The ids (comma-separated, or repeat the flag)
+- `--data` list of string: Only these kinds of data of each type (DataOffer names); empty: every kind
 
 ### `warehouse catalog summary`
 
@@ -153,8 +184,8 @@ Every type this install offers (the same for every workspace).
 
 The last test of one of the workspace's sources, accesses, storages or destinations with its lines; null before its first test.
 
-- `--kind` enum, required, one of JOB|SOURCE|ACCESS|STORAGE|DESTINATION
-- `--id` string, required
+- `--kind` enum, required, one of JOB|SOURCE|ACCESS|STORAGE|DESTINATION: The record's kind: JOB, SOURCE, ACCESS, STORAGE or DESTINATION
+- `--id` string, required: The record's id (its kind is --kind)
 
 ### `warehouse checks list`
 
@@ -162,8 +193,8 @@ A table's latest checks against the platform's own totals, newest days first.
 
 A table's latest checks against the platform's own totals, newest days first. limit: 1 to 200, default 50.
 
-- `--table-id` string, required
-- `--limit` int
+- `--table-id` string, required: The table's id
+- `--limit` int: How many checks to answer: 1 to 200, default 50
 
 `--limit` is the API's argument.
 
@@ -173,9 +204,9 @@ Where a job's loads into one of its destinations stand: the newest comparison of
 
 Where a job's loads into one of its destinations stand: the newest comparison of each warehouse table of the job's own tables, one row per table, newest first (older loads are history, not listed). limit: 1 to 200, default 50.
 
-- `--job-id` string, required
-- `--destination-id` string, required
-- `--limit` int
+- `--job-id` string, required: The job's id
+- `--destination-id` string, required: The destination's id
+- `--limit` int: How many rows to answer: 1 to 200, default 50
 
 `--limit` is the API's argument.
 
@@ -185,10 +216,10 @@ One page of a table's latest checks against the platform's own totals (one per s
 
 One page of a table's latest checks against the platform's own totals (one per stored table, day and metric), read a page at a time from the database. Sorts: day, table, metric, checkedAt, result; default newest day first. Filters: result ("passed", "failed", "not_compared"), table (stored table names). Searched: table and metric names.
 
-- `--table-id` string, required
+- `--table-id` string, required: The table's id
 - `--offset` int: How many rows of the whole ordered list come before the page; default 0.
 - `--search` string: Keeps the rows that hold every word of it in the list's searched fields, case ignored; empty keeps every row.
-- `--list-json` object: The whole ListQuery; field flags override its fields
+- `--list-json` JSON, @file or -: The whole ListQuery; field flags override its fields
 
 Paged: --all follows every page, --limit N stops after N items.
 
@@ -198,7 +229,7 @@ Every account the given sources' last tests found (the sources a connect's sign-
 
 Every account the given sources' last tests found (the sources a connect's sign-in made: the return's source and also; or one made with its own form), each with the tick a guided connect suggests. A source given twice is listed once.
 
-- `--source-ids` list of string, required
+- `--source-ids` list of string, required: The sources' ids (comma-separated, or repeat the flag)
 
 ### `warehouse connect jobs`
 
@@ -208,7 +239,7 @@ Make one job per ticked account: the data chosen for it (ConnectAccountInput.dat
 
 - `--storage-id` string: The storage the jobs keep their files in; null takes the workspace's only one (code connect.storage_missing when it has none, connect.storage_choice when it has several).
 - `--destination-id` string: The destination the jobs load into; null takes the workspace's only one (connect.destination_missing, connect.destination_choice).
-- `--input-json` object: The whole ConnectAccountsInput; field flags override its fields
+- `--input-json` JSON, @file or -: The whole ConnectAccountsInput; field flags override its fields
 
 ### `warehouse connect logins`
 
@@ -216,95 +247,96 @@ The workspace's logins (Connect your data's list), not archived, best first.
 
 The workspace's logins (Connect your data's list), not archived, best first. With typeId: only those of that type's platform, each with its use for the type, ordered READY, COPY, SIGN_IN, NEEDS_ATTENTION.
 
-- `--type-id` string
+- `--type-id` string: The type's id (a catalog id: warehouse catalog summary)
 
 ### `warehouse connect sign-in`
 
-Start ONE sign-in on the platform's own page for every type of a connect group, asking all their permissions together; the return makes one source per type with that sign-in and tests each (as beginSourceSignIn with also).
+Start ONE sign-in on the platform's own page for every type of a connect group, asking all their permissions together; the return makes one source per type with that sign-in and tests each (as `warehouse sources sign-in` with also).
 
 Start a platform's sign-in for Load data and print its link. `warehouse load-data` does the whole flow (link, wait, accounts, jobs).
 
 - `--group-id` string, required: A ConnectGroup.id.
 - `--access-id` string: The workspace's platform app (the sign-in key, an access of type platform_app:<groupId>) to sign in with; null takes the workspace's only one (code connect.access_missing when it has none, connect.access_choice when it has several).
-- `--return-path` string, required: The web app's page to come back to, a path of this app. The return adds signin=ok or signin=problem (with signin_problem), source=<id> and also=<id>,<id>: the sources made, one per type of the group (one source and no also with typeId), for connectChoices.
+- `--return-path` string, required: The web app's page to come back to, a path of this app. The return adds signin=ok or signin=problem (with signin_problem), source=<id> and also=<id>,<id>: the sources made, one per type of the group (one source and no also with typeId), for `warehouse connect accounts`.
 - `--type-id` string: One product only: the sign-in is for this source type alone (of groupId's platform) and asks only its permissions; the return names one source (source=<id>, no also). Null: every type of the group, as before.
 - `--login-source-id` string: The source whose signed-in account this sign-in is for (a WorkspaceLogin.sourceId): its app is used when accessId is null; a sign-in as the same account renews that login's sources (as every sign-in does). Null ("Use another account"): the group's app. (Telling the platform the account and leaving out a repeated consent come in a later release.)
 - `--note` string: The note of each source the sign-in makes (not of one it renews); the same rules as CreateSourceInput.note.
-- `--input-json` object: The whole BeginConnectInput; field flags override its fields
+- `--input-json` JSON, @file or -: The whole BeginConnectInput; field flags override its fields
 
 ### `warehouse connect use-login`
 
 Use an existing login for a product with no platform page: the working source of typeId of that login (READY), or a new source of typeId made with a copy of it and tested (COPY).
 
-Use an existing login for a product with no platform page: the working source of typeId of that login (READY), or a new source of typeId made with a copy of it and tested (COPY). Refused with code connect.sign_in_needed when the login's permissions do not cover the type (use SIGN_IN / NEEDS_ATTENTION): start beginConnect with typeId and loginSourceId instead.
+Use an existing login for a product with no platform page: the working source of typeId of that login (READY), or a new source of typeId made with a copy of it and tested (COPY). Refused with code connect.sign_in_needed when the login's permissions do not cover the type (use SIGN_IN / NEEDS_ATTENTION): start `warehouse connect sign-in` with typeId and loginSourceId instead.
 
 - `--type-id` string, required: The product: a SourceType.id.
 - `--source-id` string, required: A WorkspaceLogin.sourceId whose use is READY or COPY.
 - `--note` string: The note of the source a COPY makes (a READY source keeps its own); the same rules as CreateSourceInput.note.
-- `--input-json` object: The whole UseLoginInput; field flags override its fields
+- `--named-account` string: The account ID the person named for the source's check, for a type that takes one (SourceType.namedAccount), checked by its pattern (request.invalid) and kept with the source (Source.namedAccount); a READY source is given it and checked again. Null or empty for none.
+- `--input-json` JSON, @file or -: The whole UseLoginInput; field flags override its fields
 
 ### `warehouse destinations all`
 
 The workspace's destinations, archived ones included.
 
-### `warehouse destinations archive ID`
+### `warehouse destinations archive`
 
-Archive a destination no job holds (record.in_use otherwise, naming the jobs): a job that is archived, or whose link into it is turned off (setJobDestinationEnabled false), holds nothing.
+Archive a destination no job holds (record.in_use otherwise, naming the jobs): a job that is archived, or whose link into it is turned off (`warehouse jobs enable-destination` false), holds nothing.
 
-Archive a destination no job holds (record.in_use otherwise, naming the jobs): a job that is archived, or whose link into it is turned off (setJobDestinationEnabled false), holds nothing. Its tables stay.
+Archive a destination no job holds (record.in_use otherwise, naming the jobs): a job that is archived, or whose link into it is turned off (`warehouse jobs enable-destination` false), holds nothing. Its tables stay. Ends the hold of a connected project as `warehouse storages archive` does; the query grantsLeft then says what is left in the customer's Google Cloud.
 
-- `ID` (position 1) string, required
+- `--id` string, required: The destination's id
 
-### `warehouse destinations check ID`
+### `warehouse destinations check`
 
 Test a destination again, loading a probe file from storageId when named.
 
-- `ID` (position 1) string, required
-- `--storage-id` string
+- `--id` string, required: The destination's id
+- `--storage-id` string: The storage's id
 
 ### `warehouse destinations create`
 
 Test a warehouse location (with a load from storageId when named) and store it as a destination only when every test line passes (destination null otherwise; nothing stored).
 
-- `--name` string, required
+- `--name` string, required: The destination's name
 - `--type-id` string, required: A DestinationType.id.
-- `--access-id` string
+- `--access-id` string: The access's id
 - `--storage-id` string: A storage of the workspace the test loads a probe file from (recommended: the one its jobs use); null tests the warehouse alone.
 - `--note` string: Its note: plain text (line breaks allowed), at most 500 characters (request.invalid over; trimmed); null or empty for none. The same rules as CreateSourceInput.note.
-- `--input-json` object: The whole CreateDestinationInput; field flags override its fields
+- `--input-json` JSON, @file or -: The whole CreateDestinationInput; field flags override its fields
 
 ### `warehouse destinations create-place`
 
 Create a place with a destination type's provisioner.
 
-Create a place with a destination type's provisioner. Creates no destination: call createDestination with its location.
+Create a place with a destination type's provisioner. Creates no destination: call `warehouse destinations create` with its location.
 
 - `--type-id` string, required: The storage or destination type whose provisioner creates it.
-- `--access-id` string: One of the workspace's accesses of a type it takes; null for a type that takes none (its accessTypes is empty).
-- `--input-json` object: The whole CreatePlaceInput; field flags override its fields
+- `--access-id` string: One of the workspace's accesses of a type it takes; null for a type that takes none (its `warehouse catalog access-types` is empty).
+- `--input-json` JSON, @file or -: The whole CreatePlaceInput; field flags override its fields
 
 ### `warehouse destinations enable`
 
 Turn a destination on or off for every job; on loads what was missed.
 
-- `--id` string, required
-- `--enabled` bool, required
+- `--id` string, required: The destination's id
+- `--enabled` bool, required: true turns it on (and loads what was missed), false off
 
-### `warehouse destinations get ID`
+### `warehouse destinations get`
 
 One of the workspace's destinations (its own page), with how many jobs load into it.
 
-- `ID` (position 1) string, required
+- `--id` string, required: The destination's id
 
 ### `warehouse destinations list`
 
 One page of the workspace's destinations, archived ones included.
 
-One page of the workspace's destinations, archived ones included. Sorts and filters as storageList, and filter enabled ("true", "false").
+One page of the workspace's destinations, archived ones included. Sorts and filters as `warehouse storages list`, and filter enabled ("true", "false").
 
 - `--offset` int: How many rows of the whole ordered list come before the page; default 0.
 - `--search` string: Keeps the rows that hold every word of it in the list's searched fields, case ignored; empty keeps every row.
-- `--list-json` object: The whole ListQuery; field flags override its fields
+- `--list-json` JSON, @file or -: The whole ListQuery; field flags override its fields
 
 Paged: --all follows every page, --limit N stops after N items.
 
@@ -314,16 +346,16 @@ Who loads into a destination's tables: this workspace's jobs by name, and anythi
 
 Who loads into a destination's tables: this workspace's jobs by name, and anything outside this workspace as one nameless row per table, from the destination's own record (it reads the warehouse once). tables: names in the destination's naming (WarehouseTable.table, TableNamePreview.tableNames); null or empty lists every table. A read that fails at the warehouse is refused with cloud.list_failed and the type's own sentence.
 
-- `--destination-id` string, required
-- `--tables` list of string
+- `--destination-id` string, required: The destination's id
+- `--tables` list of string: Only these tables, in the destination's naming; empty: every table
 
 ### `warehouse destinations place-uses`
 
-destinationPlaces' uses, as storagePlaceUses.
+`warehouse destinations places`' uses, as `warehouse storages place-uses`.
 
-- `--type-id` string, required
-- `--access-id` string
-- `--values` list of json
+- `--type-id` string, required: The type's id (a catalog id: warehouse catalog summary)
+- `--access-id` string: The access's id
+- `--values` list of json, JSON, @file or -: Values of the type's list fields, as JSON [{name, value}]
 
 ### `warehouse destinations places`
 
@@ -331,9 +363,9 @@ What exists for a destination type with an access, to choose one; values fill th
 
 What exists for a destination type with an access, to choose one; values fill the type's listFields. A list that fails at the cloud is refused with cloud.list_failed and the type's own sentence.
 
-- `--type-id` string, required
-- `--access-id` string
-- `--values` list of json
+- `--type-id` string, required: The type's id (a catalog id: warehouse catalog summary)
+- `--access-id` string: The access's id
+- `--values` list of json, JSON, @file or -: Values of the type's list fields, as JSON [{name, value}]
 
 ### `warehouse destinations preview-names`
 
@@ -341,22 +373,22 @@ What a destination type would name the tables of a source type at a location tha
 
 What a destination type would name the tables of a source type at a location that is not saved yet: the type's naming rule, for a form's live preview. tables: the source type's table names (DataTable.name); null or empty names every table of it.
 
-- `--type-id` string, required
-- `--location` list of json, required
-- `--source-type-id` string, required
-- `--tables` list of string
-- `--mode` enum, one of SHARED|OWN
-- `--tag` string: Required with OWN: lower case letters, digits and single underscores, starting with a letter, as long as the destination type allows (previewTableNames suggests one and says what is wrong with another).
-- `--naming-json` object: The whole TableNamingInput; field flags override its fields
-- `--suggest-from` string
+- `--type-id` string, required: The type's id (a catalog id: warehouse catalog summary)
+- `--location` list of json, required, JSON, @file or -: The destination's location fields, as JSON [{name, value}]
+- `--source-type-id` string, required: The source type's id (a catalog id: warehouse catalog summary)
+- `--tables` list of string: Only these tables of the source type (DataTable names); empty: every table
+- `--mode` enum, one of SHARED|OWN: SHARED (one table per kind of data, shared by the jobs loading it) or OWN (the job's own tables, ending in --naming-tag)
+- `--tag` string: Required with OWN: lower case letters, digits and single underscores, starting with a letter, as long as the destination type allows (`warehouse destinations preview-names` suggests one and says what is wrong with another).
+- `--naming-json` JSON, @file or -: The whole TableNamingInput; field flags override its fields
+- `--suggest-from` string: A name (a job's or an account's) to suggest a tag from
 
-### `warehouse destinations restore ID`
+### `warehouse destinations restore`
 
 Restore an archived destination; it comes back turned off.
 
-Restore an archived destination; it comes back turned off. Refused (record.parent_archived) while its access is archived.
+Restore an archived destination; it comes back turned off. Refused (record.parent_archived) while its access is archived. Takes a connected project again as `warehouse storages restore` does.
 
-- `ID` (position 1) string, required
+- `--id` string, required: The destination's id
 
 ### `warehouse destinations tables`
 
@@ -364,10 +396,10 @@ One page of a destination's tables ("Tables here"): the tables the workspace's j
 
 One page of a destination's tables ("Tables here"): the tables the workspace's jobs load into it and the tables there only others load, with who else loads into each from the destination's own record (read from the warehouse at most once a minute per destination). Sorts: table (label), name (shortName), job, alsoLoadedBy (how many), holds (kind, then amount), loadedAt; default by job then table. Filters: job (job ids; "" for the tables no job of this workspace loads), alsoLoadedBy ("only": only this job, "shared"), holds (TableHolds words). Searched: label, data, name, job name, who else loads.
 
-- `--destination-id` string, required
+- `--destination-id` string, required: The destination's id
 - `--offset` int: How many rows of the whole ordered list come before the page; default 0.
 - `--search` string: Keeps the rows that hold every word of it in the list's searched fields, case ignored; empty keeps every row.
-- `--list-json` object: The whole ListQuery; field flags override its fields
+- `--list-json` JSON, @file or -: The whole ListQuery; field flags override its fields
 
 Paged: --all follows every page, --limit N stops after N items.
 
@@ -375,22 +407,22 @@ Paged: --all follows every page, --limit N stops after N items.
 
 Rename a destination and/or open it with another access (tested first, with a probe from storageId when named; a failing test changes nothing).
 
-Rename a destination and/or open it with another access (tested first, with a probe from storageId when named; a failing test changes nothing). Type and location are fixed (record.fixed).
+Rename a destination and/or open it with another access (tested first, with a probe from storageId when named; a failing test changes nothing). Type and location are fixed (record.fixed), except a location's fields that are not fixed (FormField.fixed), such as the project that runs a warehouse's jobs: a change of those is tested first too, and is made apart from a new name, access or note.
 
-- `--id` string, required
+- `--id` string, required: The destination's id
 - `--name` string: Null keeps the name.
 - `--access-id` string: Null keeps the access. Another of the workspace's accesses is tested first; the destination changes only when every line passes.
 - `--storage-id` string: A storage of the workspace the test of a new access loads a probe file from (recommended: the one its jobs use); null tests the warehouse alone.
 - `--type-id` string: Null, or the stored type: the type is fixed, a different one is refused (record.fixed).
 - `--note` string: Null keeps the note; empty removes it; any other text replaces it (the same rules as CreateSourceInput.note). Recorded in Activity.
-- `--input-json` object: The whole UpdateDestinationInput; field flags override its fields
+- `--input-json` JSON, @file or -: The whole UpdateDestinationInput; field flags override its fields
 
 ### `warehouse imports all`
 
-The workspace's imports newest first: of one table job when tableId is named, or one import when id is (startImport).
+The workspace's imports newest first: of one table job when tableId is named, or one import when id is (`warehouse imports start`).
 
-- `--table-id` string
-- `--id` string
+- `--table-id` string: The table's id
+- `--id` string: The import's id
 
 ### `warehouse imports list`
 
@@ -398,10 +430,10 @@ One page of a table's imports, newest first by default.
 
 One page of a table's imports, newest first by default. Sorts: createdAt, state, rows; filters: state (ImportState words). Searched: path, message, the destination table.
 
-- `--table-id` string, required
+- `--table-id` string, required: The table's id
 - `--offset` int: How many rows of the whole ordered list come before the page; default 0.
 - `--search` string: Keeps the rows that hold every word of it in the list's searched fields, case ignored; empty keeps every row.
-- `--list-json` object: The whole ListQuery; field flags override its fields
+- `--list-json` JSON, @file or -: The whole ListQuery; field flags override its fields
 
 Paged: --all follows every page, --limit N stops after N items.
 
@@ -411,33 +443,106 @@ Bring archived rows into a stored table of a table job, as a queued job: the req
 
 Bring archived rows into a stored table of a table job, as a queued job: the request is checked first (a table with days or kept by key, the mapping, the source is there), then the import runs; follow it with imports(id). It never replaces stored data: an import touching a day that holds data fails whole with the reason.
 
-- `--table-id` string, required
+- `--table-id` string, required: The table's id
 - `--table` string, required: The stored table the rows go into (DataTable.name): a table with days, or one kept one row per key (its keys the table already holds are left as stored).
-- `--format` enum, required, one of CSV|NDJSON|PARQUET|DESTINATION_TABLE
-- `--content` string: The file's text (CSV or NDJSON), sent with the request: at most 32 MiB. A larger archive, or a Parquet file, is put into a storage first and named by path.
+- `--format` enum, required, one of CSV|NDJSON|PARQUET|DESTINATION_TABLE: CSV, NDJSON, PARQUET (by --path only) or DESTINATION_TABLE (through --destination-id)
+- `--content` string, a file path, or - for stdin: The file's text (CSV or NDJSON), sent with the request: at most 32 MiB. A larger archive, or a Parquet file, is put into a storage first and named by path.
 - `--file-name` string: The uploaded file's name, kept in its path.
 - `--path` string: A file already in a storage: its key there; a key ending in "/" names a folder, whose files of the format are read in key order as one import (files starting with _ or . are passed over, any other file is refused).
 - `--storage-id` string: The storage holding path, one of the workspace's; null is the job's own storage.
 - `--destination-id` string: DESTINATION_TABLE: one of the workspace's destinations whose type can read tables; its access reads the table.
 - `--destination-table` string: DESTINATION_TABLE: the table to read: table (in the destination's dataset), dataset.table or project.dataset.table.
-- `--input-json` object: The whole StartImportInput; field flags override its fields
+- `--input-json` JSON, @file or -: The whole StartImportInput; field flags override its fields
+
+### `warehouse inbox counts`
+
+The Inbox counted, for the bell and the home block in one cheap query (brings the items up to date first, as `warehouse inbox list`).
+
+The Inbox counted, for the bell and the home block in one cheap query (brings the items up to date first, as `warehouse inbox list`). newest: how many of the newest NEW items to answer, 0 to 5, default 0.
+
+- `--newest` int: How many of the newest New items to answer: 0 to 5, default 0
+
+### `warehouse inbox get`
+
+One item of the Inbox by id (its own panel); null when not found (another workspace's, a SIGN_IN item for anyone but an app owner, or deleted).
+
+- `--id` string, required: The Inbox item's id
+
+### `warehouse inbox history`
+
+An item's history, newest first, a page at a time.
+
+An item's history, newest first, a page at a time. No sort, filter or search. record.not_found for an item not found.
+
+- `--id` string, required: The Inbox item's id
+- `--offset` int: How many rows of the whole ordered list come before the page; default 0.
+- `--search` string: Keeps the rows that hold every word of it in the list's searched fields, case ignored; empty keeps every row.
+- `--list-json` JSON, @file or -: The whole ListQuery; field flags override its fields
+
+Paged: --all follows every page, --limit N stops after N items.
+
+### `warehouse inbox list`
+
+The workspace's problems kept as to-dos (the web app's Inbox): New, Seen and Snoozed by default, a page at a time
+
+Every problem the app found, with who marked it seen, snoozed it or wrote a note, and when the app resolved it. Filter by state (NEW, SEEN, SNOOZED, RESOLVED), severity, about, typeId or recordId; search names, sentences and notes.
+
+- `--offset` int: How many rows of the whole ordered list come before the page; default 0.
+- `--search` string: Keeps the rows that hold every word of it in the list's searched fields, case ignored; empty keeps every row.
+- `--list-json` JSON, @file or -: The whole ListQuery; field flags override its fields
+
+Paged: --all follows every page, --limit N stops after N items.
+
+### `warehouse inbox note`
+
+Sets the team's note on an open item ("waiting for the agency"; empty removes it): plain text, at most 500 characters (request.invalid over; trimmed), the same rules as a record's note.
+
+Sets the team's note on an open item ("waiting for the agency"; empty removes it): plain text, at most 500 characters (request.invalid over; trimmed), the same rules as a record's note. Any member (a write key). A RESOLVED item is refused. Recorded in the item's history and Activity.
+
+- `--id` string, required: The Inbox item's id
+- `--note` string, required: The note: plain text; empty removes it
+
+### `warehouse inbox reopen`
+
+Marks a SEEN or SNOOZED item NEW again (a NEW one stays).
+
+Marks a SEEN or SNOOZED item NEW again (a NEW one stays). Owners and admins (a write key). A RESOLVED item is refused. Recorded in the item's history and Activity.
+
+- `--id` string, required: The Inbox item's id
+
+### `warehouse inbox seen`
+
+Marks an item of the Inbox seen for the whole team (the × on home): NEW becomes SEEN; SEEN or SNOOZED stays as it is.
+
+Marks an item of the Inbox seen for the whole team (the × on home): NEW becomes SEEN; SEEN or SNOOZED stays as it is. Any member (a write key). A RESOLVED item is refused (request.invalid, one sentence). Recorded in the item's history and Activity.
+
+- `--id` string, required: The Inbox item's id
+
+### `warehouse inbox snooze`
+
+Snoozes an open item until a time in the future, at most 90 days ahead (request.invalid otherwise): it is hidden from NEW until then, and NEW again if still open.
+
+Snoozes an open item until a time in the future, at most 90 days ahead (request.invalid otherwise): it is hidden from NEW until then, and NEW again if still open. Owners and admins (a write key). A RESOLVED item is refused. Recorded in the item's history and Activity.
+
+- `--id` string, required: The Inbox item's id
+- `--until` time, required: When the snooze ends: an RFC 3339 time or a date in the future
 
 ### `warehouse jobs add-data`
 
 Add data to a job: a table each, linked to every destination of the job; their first run starts at once when the job is on.
 
-- `--id` string, required
-- `--data` list of json, required
+- `--id` string, required: The job's id
+- `--data` list of json, required, JSON, @file or -: The kinds of data to add, as JSON [{name, options}] (a table each)
 
 ### `warehouse jobs add-destination`
 
 Load a job into one more destination: every table is linked; its first load takes every file the job has so far.
 
-- `--id` string, required
-- `--destination-id` string, required
-- `--mode` enum, one of SHARED|OWN
-- `--tag` string: Required with OWN: lower case letters, digits and single underscores, starting with a letter, as long as the destination type allows (previewTableNames suggests one and says what is wrong with another).
-- `--naming-json` object: The whole TableNamingInput; field flags override its fields
+- `--id` string, required: The job's id
+- `--destination-id` string, required: The destination's id
+- `--mode` enum, one of SHARED|OWN: SHARED (one table per kind of data, shared by the jobs loading it; the default) or OWN (the job's own tables, ending in --naming-tag)
+- `--tag` string: Required with OWN: lower case letters, digits and single underscores, starting with a letter, as long as the destination type allows (`warehouse destinations preview-names` suggests one and says what is wrong with another).
+- `--naming-json` JSON, @file or -: The whole TableNamingInput; field flags override its fields
 
 ### `warehouse jobs all`
 
@@ -445,19 +550,19 @@ The workspace's jobs, each with its state and its tables counted (summary).
 
 The workspace's jobs, each with its state and its tables counted (summary). Archived jobs only when archived is true.
 
-- `--archived` bool
+- `--archived` bool: Also the archived jobs
 
-### `warehouse jobs archive ID`
+### `warehouse jobs archive`
 
 Turn a job off and archive it in one step: it never runs, is left out of the job lists unless asked for, and keeps its files, warehouse tables and history (holds says how much).
 
 Turn a job off and archive it in one step: it never runs, is left out of the job lists unless asked for, and keeps its files, warehouse tables and history (holds says how much). Refused (request.invalid, nothing changed) while one of its tables is being read right now; a run only queued or waiting skips. Archiving twice is not an error.
 
-- `ID` (position 1) string, required
+- `--id` string, required: The job's id
 
 ### `warehouse jobs counts`
 
-How many jobs the workspace has, and how many of them are archived: whether it has any (the sidebar, Your data's empty page) and the Archived chip, without reading a job.
+How many jobs the workspace has, and how many of them are archived: whether it has any (the sidebar, Your data's empty page), the Archived chip and the platform chips (`warehouse catalog source-types`), without reading a job.
 
 ### `warehouse jobs create`
 
@@ -465,21 +570,21 @@ Create a job: checks everything first (data.duplicate when another job keeps the
 
 Create a job: checks everything first (data.duplicate when another job keeps the same data of the account in the same storage, destination.cannot_load, ...), then makes one table per kind of data linked to every destination. The job is on and its first run starts at once.
 
-- `--name` string, required
-- `--source-id` string, required
+- `--name` string, required: The job's name
+- `--source-id` string, required: The source's id
 - `--account-id` string, required: One of the source's accounts (Source.accounts).
 - `--storage-id` string, required: Where the files are kept.
 - `--destination-ids` list of string, required: Zero or more; each must load directly from the storage's type (DestinationType.loadsFrom, way DIRECT).
 - `--schedule` string: Five-field cron expression; null means a daily time.
 - `--note` string: Its note: plain text (line breaks allowed), at most 500 characters (request.invalid over; trimmed); null or empty for none. The same rules as CreateSourceInput.note.
-- `--input-json` object: The whole CreateJobInput; field flags override its fields
+- `--input-json` JSON, @file or -: The whole CreateJobInput; field flags override its fields
 
 ### `warehouse jobs enable`
 
 Turn a job and every table of it on or off.
 
-- `--id` string, required
-- `--enabled` bool, required
+- `--id` string, required: The job's id
+- `--enabled` bool, required: true turns the job and its tables on, false off
 
 ### `warehouse jobs enable-destination`
 
@@ -487,25 +592,25 @@ Turn loading a job into one of its destinations off or on; on loads what was mis
 
 Turn loading a job into one of its destinations off or on; on loads what was missed. Off is how a job drops a destination: it no longer keeps it from being archived. On is refused (record.parent_archived) while the destination is archived.
 
-- `--id` string, required
-- `--destination-id` string, required
-- `--enabled` bool, required
+- `--id` string, required: The job's id
+- `--destination-id` string, required: The destination's id
+- `--enabled` bool, required: true loads into the destination again (and what was missed), false stops it
 
-### `warehouse jobs get ID`
+### `warehouse jobs get`
 
-One job with its tables counted and what needs a look in them (summary); its tables load a page at a time (jobTableList) and one whole by id (table).
+One job with its tables counted and what needs a look in them (summary); its tables load a page at a time (`warehouse jobs tables`) and one whole by id (table).
 
-- `ID` (position 1) string, required
+- `--id` string, required: The job's id
 
 ### `warehouse jobs list`
 
 One page of the workspace's jobs (the Jobs page; a record's "Jobs that use it" filters by it).
 
-One page of the workspace's jobs (the Jobs page; a record's "Jobs that use it" filters by it). Sorts: name, account, source, tables, storage, destinations, state (worst first), lastRunAt, nextRunAt, createdAt; default by name. Filters: state (State words; archived jobs are left out unless it names ARCHIVED), source, storage, destination (record ids). Searched: name, source, account, storage, destinations and data labels.
+One page of the workspace's jobs (the Jobs page; a record's "Jobs that use it" filters by it). Sorts: name, account, source, tables, storage, destinations, state (worst first), lastRunAt, nextRunAt, createdAt; default by name. Filters: state (State words; archived jobs are left out unless it names ARCHIVED), source, storage, destination (record ids), sourceType (SourceType ids). Searched: name, source, account, storage, destinations and data labels.
 
 - `--offset` int: How many rows of the whole ordered list come before the page; default 0.
 - `--search` string: Keeps the rows that hold every word of it in the list's searched fields, case ignored; empty keeps every row.
-- `--list-json` object: The whole ListQuery; field flags override its fields
+- `--list-json` JSON, @file or -: The whole ListQuery; field flags override its fields
 
 Paged: --all follows every page, --limit N stops after N items.
 
@@ -515,24 +620,26 @@ Load everything the workspace's jobs committed into a destination again, from th
 
 Load everything the workspace's jobs committed into a destination again, from the start: every job loading into it, or only jobId's. Each day and each account of a table without days is replaced whole, and a table the warehouse lacks (dropped by hand, or a warehouse that lost its data) is created again. Reads nothing from the platforms, so it loads also the tables of a job that is turned off; a link turned off for a job is left out. Refused (request.invalid) while the destination is off or archived or the workspace paused. Runs in the background: the activity says when each table is done.
 
-- `--id` string, required
-- `--job-id` string
+- `--id` string, required: The destination's id (every job loading into it, or only --job-id's)
+- `--job-id` string: The job's id
 
-### `warehouse jobs restore ID`
+Asks before running; pass --yes without a terminal (else exit 10).
+
+### `warehouse jobs restore`
 
 Restore an archived job; it comes back turned off.
 
 Restore an archived job; it comes back turned off. Refused (record.parent_archived, naming it in its records) while its source, storage or a destination it has a link turned on into is archived.
 
-- `ID` (position 1) string, required
+- `--id` string, required: The job's id
 
-### `warehouse jobs run ID`
+### `warehouse jobs run`
 
 Run every table of a job now.
 
 Run every table of a job now. Refused (request.invalid) while the job is off or the workspace paused. Poll job until no table is RUNNING.
 
-- `ID` (position 1) string, required
+- `--id` string, required: The job's id
 
 ### `warehouse jobs set-column`
 
@@ -540,24 +647,24 @@ Set the job's own use and reliable-from day of one column of its tables, or remo
 
 Set the job's own use and reliable-from day of one column of its tables, or remove it (use and reliableFrom null). Refused (request.invalid): a table the job does not fill, a column it does not have, a key column, a column the app adds, AVOID without a reason, a reason without AVOID. The job's destinations get engine__tables again at once.
 
-- `--id` string, required
+- `--id` string, required: The job's id
 - `--table` string, required: The warehouse table, as DataTable.name.
-- `--column` string, required
+- `--column` string, required: The column's name in the table
 - `--use` enum, one of NORMAL|AVOID: null keeps the source type's.
 - `--use-reason` string: Required with AVOID (one line, at most 300 characters); refused otherwise.
 - `--reliable-from` string: null keeps the source type's.
-- `--input-json` object: The whole JobColumnInput; field flags override its fields
+- `--input-json` JSON, @file or -: The whole JobColumnInput; field flags override its fields
 
 ### `warehouse jobs tables`
 
 One page of a job's tables, read in a fixed number of database queries whatever the job's size.
 
-One page of a job's tables, read in a fixed number of database queries whatever the job's size. A row selects what its line shows; one table whole (where its files and tables are, rotation, availability, options) is table(id), its column settings tableColumnSettings. Sorts: label, data, state (worst first), lastRun, held (days or records held), nextRunAt, createdAt; default the job's own order. Filters: state (State words), needs (look: any problem, wait or retried attempt; problem; waiting; retrying), data (DataOffer names), enabled (true, false). Searched: its label, its data's name and its stored tables' labels and names.
+One page of a job's tables, read in a fixed number of database queries whatever the job's size. A row selects what its line shows; one table whole (where its files and tables are, rotation, availability, options) is table(id), its column settings `warehouse tables columns`. Sorts: label, data, state (worst first), lastRun, held (days or records held), nextRunAt, createdAt; default the job's own order. Filters: state (State words), needs (look: any problem, wait or retried attempt; problem; waiting; retrying), data (DataOffer names), enabled (true, false). Searched: its label, its data's name and its stored tables' labels and names.
 
-- `--job-id` string, required
+- `--job-id` string, required: The job's id
 - `--offset` int: How many rows of the whole ordered list come before the page; default 0.
 - `--search` string: Keeps the rows that hold every word of it in the list's searched fields, case ignored; empty keeps every row.
-- `--list-json` object: The whole ListQuery; field flags override its fields
+- `--list-json` JSON, @file or -: The whole ListQuery; field flags override its fields
 
 Paged: --all follows every page, --limit N stops after N items.
 
@@ -565,11 +672,12 @@ Paged: --all follows every page, --limit N stops after N items.
 
 Rename a job and/or set its schedule.
 
-- `--id` string, required
+- `--id` string, required: The job's id
 - `--name` string: Null keeps the name.
 - `--schedule` string: Null keeps the schedule.
 - `--note` string: Null keeps the note; empty removes it; any other text replaces it (the same rules as CreateSourceInput.note). Recorded in Activity.
-- `--input-json` object: The whole UpdateJobInput; field flags override its fields
+- `--full-read-every-days` int: How often its data read by changes is read whole again, in days (Job.fullReadEvery): null keeps it; 0 goes back to the default (FullReadEvery.defaultDays); otherwise FullReadEvery.minDays to maxDays (request.invalid outside). Applies from the next run: the next whole read is due that many days after the last one, so a shorter number may make the next run a whole read. Kept, and without effect, on a job that loads no data read by changes.
+- `--input-json` JSON, @file or -: The whole UpdateJobInput; field flags override its fields
 
 ### `warehouse load-data`
 
@@ -578,8 +686,9 @@ Load data from a platform: sign in in the browser (the link is printed; the comm
 - `--access` (string): The workspace's platform app to sign in with; empty: the workspace's only one
 - `--account` (strings): An account id to load (repeat, or comma-separated); empty: list the accounts and stop
 - `--destination` (string): The destination to load into; empty: the workspace's only one
+- `--named-account` (string): The account ID --product takes for its first check (SourceType.namedAccount; merchant_center: your main Merchant Center account's ID, signed in as its Admin the first time)
 - `--note` (string): The note of each source the sign-in makes
-- `--platform` (string): The platform (catalog ConnectGroup id, e.g. google; `warehouse catalog` lists them)
+- `--platform` (string): The platform (catalog ConnectGroup id, e.g. google; `warehouse catalog summary` lists them)
 - `--product` (string): One product of the platform (a source type id, e.g. ga4); empty: every product of the platform
 - `--source` (string): Use this signed-in source instead of signing in again (a source id)
 - `--storage` (string): The storage the jobs keep their files in; empty: the workspace's only one
@@ -591,6 +700,29 @@ warehouse load-data --platform google --product ga4
 
 ```
 warehouse load-data --source <source-id> --account 123456789 --destination <destination-id>
+```
+
+### `warehouse login`
+
+Save a workspace API key for this computer (0600 file); the key is read from stdin or a hidden prompt
+
+- `--key` (string): The key itself (it stays in the shell's history: prefer --key-stdin or the prompt)
+- `--key-stdin` (bool): Read the key from stdin (its first line)
+
+```
+warehouse login --host https://warehouse.example.com
+```
+
+```
+printf %s "$WAREHOUSE_KEY" | warehouse login --key-stdin --host warehouse.example.com
+```
+
+### `warehouse logout`
+
+Forget the saved API key of the profile
+
+```
+warehouse logout
 ```
 
 ### `warehouse needs-you`
@@ -614,7 +746,9 @@ Archive a record and everything that holds it in one step ("Archive it and its N
 Archive a record and everything that holds it in one step ("Archive it and its N jobs"): the jobs first, then for an access its sources, storages and destinations, then the record; returns every record archived, the record last. Refused (request.invalid) for a wrong confirmName, a stale also list, or a job being read right now; such a refusal changes nothing.
 
 - `--confirm-name` string, required: The record's name, typed exactly by the person; refused (request.invalid) when it differs.
-- `--input-json` object: The whole ArchiveWithUsersInput; field flags override its fields
+- `--input-json` JSON, @file or -: The whole ArchiveWithUsersInput; field flags override its fields
+
+Asks before running; pass --yes without a terminal (else exit 10).
 
 ### `warehouse records users`
 
@@ -622,8 +756,8 @@ Every record that uses one of the workspace's records, archived ones included, e
 
 Every record that uses one of the workspace's records, archived ones included, each with its state: the jobs of a source or storage, the jobs with links into a destination (linkOff), the sources, storages and destinations opened with an access; none for a job. Those not ARCHIVED and not linkOff keep it from being archived ("Archive it and its N jobs" names them).
 
-- `--kind` enum, required, one of JOB|SOURCE|ACCESS|STORAGE|DESTINATION
-- `--id` string, required
+- `--kind` enum, required, one of JOB|SOURCE|ACCESS|STORAGE|DESTINATION: The record's kind: JOB, SOURCE, ACCESS, STORAGE or DESTINATION
+- `--id` string, required: The record's id (its kind is --kind)
 
 ### `warehouse runs all`
 
@@ -631,9 +765,9 @@ Runs of a job, or of one of its tables, newest first, with their steps.
 
 Runs of a job, or of one of its tables, newest first, with their steps. limit: 1 to 200, default 50.
 
-- `--job-id` string, required
-- `--table-id` string
-- `--limit` int
+- `--job-id` string, required: The job's id
+- `--table-id` string: The table's id
+- `--limit` int: How many runs to answer: 1 to 200, default 50
 
 `--limit` is the API's argument.
 
@@ -641,8 +775,8 @@ Runs of a job, or of one of its tables, newest first, with their steps. limit: 1
 
 One run of one of the job's tables, with its days and steps (the run's sheet).
 
-- `--job-id` string, required
-- `--id` string, required
+- `--job-id` string, required: The job's id
+- `--id` string, required: The run's id
 
 ### `warehouse runs list`
 
@@ -650,11 +784,11 @@ One page of the runs of a job, or of one of its tables (tableId), read a page at
 
 One page of the runs of a job, or of one of its tables (tableId), read a page at a time from the database in a fixed number of queries; a run's steps and days are read with run. Sorts: startedAt, outcome, rowsWritten, pages, attempt; default newest first. Filters: outcome (RunOutcome words), table (table ids of the job). Searched: the run's message.
 
-- `--job-id` string, required
-- `--table-id` string
+- `--job-id` string, required: The job's id
+- `--table-id` string: The table's id
 - `--offset` int: How many rows of the whole ordered list come before the page; default 0.
 - `--search` string: Keeps the rows that hold every word of it in the list's searched fields, case ignored; empty keeps every row.
-- `--list-json` object: The whole ListQuery; field flags override its fields
+- `--list-json` JSON, @file or -: The whole ListQuery; field flags override its fields
 
 Paged: --all follows every page, --limit N stops after N items.
 
@@ -664,30 +798,32 @@ One page of the accounts one of the workspace's sources saw at its last test.
 
 One page of the accounts one of the workspace's sources saw at its last test. Sorts: name, id, timeZone, currency, via, loaded (how many data jobs load from it); default by name. Filters: loaded ("yes": a job loads from it, "no"), via (a manager account's id). Searched: name, id, via's name, currency, time zone, plan.
 
-- `--source-id` string, required
+- `--source-id` string, required: The source's id
 - `--offset` int: How many rows of the whole ordered list come before the page; default 0.
 - `--search` string: Keeps the rows that hold every word of it in the list's searched fields, case ignored; empty keeps every row.
-- `--list-json` object: The whole ListQuery; field flags override its fields
+- `--list-json` JSON, @file or -: The whole ListQuery; field flags override its fields
 
 Paged: --all follows every page, --limit N stops after N items.
 
 ### `warehouse sources all`
 
-The workspace's sources, archived ones included.
+The workspace's sources, archived ones included; with typeId only those of that source type.
 
-### `warehouse sources archive ID`
+- `--type-id` string: The type's id (a catalog id: warehouse catalog summary)
+
+### `warehouse sources archive`
 
 Archive a source no job holds (record.in_use otherwise, naming the jobs in its records; an archived job holds nothing).
 
 Archive a source no job holds (record.in_use otherwise, naming the jobs in its records; an archived job holds nothing). Archiving twice is not an error.
 
-- `ID` (position 1) string, required
+- `--id` string, required: The source's id
 
-### `warehouse sources check ID`
+### `warehouse sources check`
 
 Test a source's login again: lists its accounts afresh; a working login sets it back to OK.
 
-- `ID` (position 1) string, required
+- `--id` string, required: The source's id
 
 ### `warehouse sources check-account`
 
@@ -695,8 +831,8 @@ Ask the platform now what the source's login may read of each kind of data of on
 
 Ask the platform now what the source's login may read of each kind of data of one account, before anything is read, and store the answer with the account (its data: readable, partly, or NONE with the reason in a person's words, the fix and the platform's own words in details). A type that cannot ask before reading answers the account as its last test and its last refused read left it. The job form asks it when an account is chosen; a job is made only of data not NONE (data.not_readable).
 
-- `--source-id` string, required
-- `--account-id` string, required
+- `--source-id` string, required: The source's id
+- `--account-id` string, required: The account's id
 
 ### `warehouse sources create`
 
@@ -707,25 +843,34 @@ Store a source and test its login, listing the accounts it can see. A login the 
 - `--type-id` string, required: A SourceType.id.
 - `--name` string: The person's name for it. Null, empty or the type's title: named after its type and the account its login signs in as ("Google Analytics 4 · alice@example.com", or "Shopify · acme.myshopify.com"; set after its first test when only the test names the account), with " (2)", " (3)" when a source of the workspace that is not archived has that name. A name the person gave is never changed.
 - `--note` string: The source's note: why it exists or whose it is, plain text (line breaks allowed), at most 500 characters (request.invalid over; trimmed); null or empty for none.
-- `--input-json` object: The whole CreateSourceInput; field flags override its fields
+- `--input-json` JSON, @file or -: The whole CreateSourceInput; field flags override its fields
 
 ### `warehouse sources create-from-sign-in`
 
-Store a source that uses a copy of another source's sign-in (sourceSignIns, covers true) and test it, as createSource.
+Store a source that uses a copy of another source's sign-in (`warehouse sources sign-ins`, covers true) and test it, as `warehouse sources create`.
 
-Store a source that uses a copy of another source's sign-in (sourceSignIns, covers true) and test it, as createSource. Refused when that sign-in does not allow reading the type, or was made with an app that serves only its own type.
+Store a source that uses a copy of another source's sign-in (`warehouse sources sign-ins`, covers true) and test it, as `warehouse sources create`. Refused when that sign-in does not allow reading the type, or was made with an app that serves only its own type.
 
 - `--type-id` string, required: The new source's SourceType.id.
 - `--name` string: The new source's name; null, empty or the type's title names it after its type and account ("Google Analytics 4 · alice@example.com", " (2)" when taken). When the workspace already has a source of the type with this sign-in's account, that source is answered and none is made.
 - `--from-source-id` string, required: The source whose sign-in is shared (SharedSignIn.sourceId with covers true).
 - `--note` string: The source's note: why it exists or whose it is, plain text (line breaks allowed), at most 500 characters (request.invalid over; trimmed); null or empty for none.
-- `--input-json` object: The whole CreateSourceFromSignInInput; field flags override its fields
+- `--named-account` string: The account ID the person named for the source's first check, for a type that takes one (SourceType.namedAccount), checked by its pattern (request.invalid) and kept with the source (Source.namedAccount). Null or empty for none.
+- `--input-json` JSON, @file or -: The whole CreateSourceFromSignInInput; field flags override its fields
 
-### `warehouse sources get ID`
+### `warehouse sources get`
 
 Get a source
 
-- `ID` (position 1) string, required
+- `--id` string, required: The source's id
+
+### `warehouse sources linked-accounts`
+
+The accounts of typeId the workspace's sources of other types are linked to on their platform (a Google Ads account's Merchant Center links), for a type that takes an account ID for its first check (SourceType.namedAccount); empty for any other type and without a link.
+
+The accounts of typeId the workspace's sources of other types are linked to on their platform (a Google Ads account's Merchant Center links), for a type that takes an account ID for its first check (SourceType.namedAccount); empty for any other type and without a link. The platform is asked now for the accounts with jobs (at most 25, up to 15 s; one it does not answer for is left out), so it can take a few seconds; the others answer from their source's last check.
+
+- `--type-id` string, required: The type's id (a catalog id: warehouse catalog summary)
 
 ### `warehouse sources list`
 
@@ -735,17 +880,28 @@ One page of the workspace's sources, archived ones included. Sorts: name, type, 
 
 - `--offset` int: How many rows of the whole ordered list come before the page; default 0.
 - `--search` string: Keeps the rows that hold every word of it in the list's searched fields, case ignored; empty keeps every row.
-- `--list-json` object: The whole ListQuery; field flags override its fields
+- `--list-json` JSON, @file or -: The whole ListQuery; field flags override its fields
 
 Paged: --all follows every page, --limit N stops after N items.
 
-### `warehouse sources restore ID`
+### `warehouse sources option-choices`
+
+What there is to choose for a CHOICE_LIST setting (option) of one kind of data (data, a DataOffer.name) of a source's account.
+
+What there is to choose for a CHOICE_LIST setting (option) of one kind of data (data, a DataOffer.name) of a source's account. The platform is asked now, up to 30 s.
+
+- `--source-id` string, required: The source's id
+- `--account-id` string, required: The account's id
+- `--data` string, required: The kind of data (a DataOffer name)
+- `--option` string, required: The setting of that kind of data whose choices to list
+
+### `warehouse sources restore`
 
 Restore an archived source; it needs a test before its jobs read again.
 
 Restore an archived source; it needs a test before its jobs read again. Refused (record.parent_archived, naming it) while an access its login uses is archived.
 
-- `ID` (position 1) string, required
+- `--id` string, required: The source's id
 
 ### `warehouse sources sign-in`
 
@@ -759,66 +915,67 @@ Start a sign-in on the platform's own page (a login method of kind OAUTH2). Noth
 - `--access-id` string, required: The workspace's platform app of the type (LoginMethod.accessTypes of the OAUTH2 method).
 - `--return-path` string, required: The web app's page to come back to afterwards, a path of this app (/w/acme/sources).
 - `--note` string: The note of each source the sign-in makes (not of one it renews or signs in again); the same rules as CreateSourceInput.note.
-- `--input-json` object: The whole BeginSourceSignInInput; field flags override its fields
+- `--input-json` JSON, @file or -: The whole BeginSourceSignInInput; field flags override its fields
 
 ### `warehouse sources sign-ins`
 
 The workspace's sources whose sign-in a new source of typeId may share (a type that signs in with a platform app shared by several types); empty for any other type.
 
-- `--type-id` string, required
+- `--type-id` string, required: The type's id (a catalog id: warehouse catalog summary)
 
 ### `warehouse sources update`
 
 Rename a source and/or enter its whole login again (then tested again).
 
-- `--id` string, required
+- `--id` string, required: The source's id
 - `--name` string: Null keeps the name.
 - `--note` string: Null keeps the note; empty removes it; any other text replaces it (the same rules as CreateSourceInput.note). Recorded in Activity.
-- `--input-json` object: The whole UpdateSourceInput; field flags override its fields
+- `--named-account` string: Null keeps it; any other value is the account ID named for the source's check (its type's SourceType.namedAccount field, checked by its pattern; empty removes it), and the source is tested again with it (a fix ENTER_ACCOUNT's step). Refused (invalid) for a type that takes none. Recorded in Activity.
+- `--input-json` JSON, @file or -: The whole UpdateSourceInput; field flags override its fields
 
 ### `warehouse storages all`
 
 The workspace's storages, archived ones included.
 
-### `warehouse storages archive ID`
+### `warehouse storages archive`
 
 Archive a storage no job holds (record.in_use otherwise, naming the jobs; an archived job holds nothing).
 
-Archive a storage no job holds (record.in_use otherwise, naming the jobs; an archived job holds nothing). Its files stay.
+Archive a storage no job holds (record.in_use otherwise, naming the jobs; an archived job holds nothing). Its files stay. The last storage or destination in a project connected with Connect Google Cloud ends the workspace's hold of the project, and what the app kept about who connected it; the query grantsLeft then says what is left in the customer's Google Cloud.
 
-- `ID` (position 1) string, required
+- `--id` string, required: The storage's id
 
-### `warehouse storages check ID`
+### `warehouse storages check`
 
 Test a storage
 
-- `ID` (position 1) string, required
+- `--id` string, required: The storage's id
 
 ### `warehouse storages create`
 
 Test a location and store it as a storage only when every test line passes; a failing one is answered with its report (storage null) and not stored.
 
-- `--name` string, required
+- `--name` string, required: The storage's name
 - `--type-id` string, required: A StorageType.id.
 - `--access-id` string: One of the workspace's accesses of a type it takes; null for a type that needs none.
 - `--note` string: Its note: plain text (line breaks allowed), at most 500 characters (request.invalid over; trimmed); null or empty for none. The same rules as CreateSourceInput.note.
-- `--input-json` object: The whole CreateStorageInput; field flags override its fields
+- `--input-json` JSON, @file or -: The whole CreateStorageInput; field flags override its fields
 
 ### `warehouse storages create-place`
 
 Create a place with a storage type's provisioner (safe defaults).
 
-Create a place with a storage type's provisioner (safe defaults). Creates no storage: call createStorage with its location.
+Create a place with a storage type's provisioner (safe defaults). Creates no storage: call `warehouse storages create` with its location.
 
 - `--type-id` string, required: The storage or destination type whose provisioner creates it.
-- `--access-id` string: One of the workspace's accesses of a type it takes; null for a type that takes none (its accessTypes is empty).
-- `--input-json` object: The whole CreatePlaceInput; field flags override its fields
+- `--access-id` string: One of the workspace's accesses of a type it takes; null for a type that takes none (its `warehouse catalog access-types` is empty).
+- `--input-json` JSON, @file or -: The whole CreatePlaceInput; field flags override its fields
 
-### `warehouse storages get ID`
+### `warehouse storages get`
 
 One of the workspace's storages (its own page), with how many jobs use it.
 
-- `ID` (position 1) string, required
+- `--id` string, required: The storage's id
 
 ### `warehouse storages list`
 
@@ -828,19 +985,19 @@ One page of the workspace's storages, archived ones included. Sorts: name, type,
 
 - `--offset` int: How many rows of the whole ordered list come before the page; default 0.
 - `--search` string: Keeps the rows that hold every word of it in the list's searched fields, case ignored; empty keeps every row.
-- `--list-json` object: The whole ListQuery; field flags override its fields
+- `--list-json` JSON, @file or -: The whole ListQuery; field flags override its fields
 
 Paged: --all follows every page, --limit N stops after N items.
 
 ### `warehouse storages place-uses`
 
-For each use a storage type offers (canList: CHOOSE_FROM_LIST, canCreate: CREATE_HERE), whether it is open with an access, from the access's last test; values as for storagePlaces.
+For each use a storage type offers (canList: CHOOSE_FROM_LIST, canCreate: CREATE_HERE), whether it is open with an access, from the access's last test; values as for `warehouse storages places`.
 
-For each use a storage type offers (canList: CHOOSE_FROM_LIST, canCreate: CREATE_HERE), whether it is open with an access, from the access's last test; values as for storagePlaces. Off only when that test found the permission it needs missing in the project the list would look in; untested, or another project, it is open.
+For each use a storage type offers (canList: CHOOSE_FROM_LIST, canCreate: CREATE_HERE), whether it is open with an access, from the access's last test; values as for `warehouse storages places`. Off only when that test found the permission it needs missing in the project the list would look in; untested, or another project, it is open.
 
-- `--type-id` string, required
-- `--access-id` string
-- `--values` list of json
+- `--type-id` string, required: The type's id (a catalog id: warehouse catalog summary)
+- `--access-id` string: The access's id
+- `--values` list of json, JSON, @file or -: Values of the type's list fields, as JSON [{name, value}]
 
 ### `warehouse storages places`
 
@@ -848,17 +1005,17 @@ What exists for a storage type with an access, to choose one; values fill the ty
 
 What exists for a storage type with an access, to choose one; values fill the type's listFields. A list that fails at the cloud is refused with cloud.list_failed and the type's own sentence.
 
-- `--type-id` string, required
-- `--access-id` string
-- `--values` list of json
+- `--type-id` string, required: The type's id (a catalog id: warehouse catalog summary)
+- `--access-id` string: The access's id
+- `--values` list of json, JSON, @file or -: Values of the type's list fields, as JSON [{name, value}]
 
-### `warehouse storages restore ID`
+### `warehouse storages restore`
 
 Restore an archived storage.
 
-Restore an archived storage. Refused (record.parent_archived) while its access is archived.
+Restore an archived storage. Refused (record.parent_archived) while its access is archived. One in a project connected with Connect Google Cloud takes the project again, refused while another workspace holds it.
 
-- `ID` (position 1) string, required
+- `--id` string, required: The storage's id
 
 ### `warehouse storages update`
 
@@ -866,18 +1023,18 @@ Rename a storage and/or open it with another access (tested first; a failing tes
 
 Rename a storage and/or open it with another access (tested first; a failing test changes nothing). Type and location are fixed (record.fixed).
 
-- `--id` string, required
+- `--id` string, required: The storage's id
 - `--name` string: Null keeps the name.
 - `--access-id` string: Null keeps the access. Another of the workspace's accesses (of a type the storage type takes) is tested first; the storage changes only when every line passes.
 - `--type-id` string: Null, or the stored type: the type is fixed, a different one is refused (record.fixed).
 - `--note` string: Null keeps the note; empty removes it; any other text replaces it (the same rules as CreateSourceInput.note). Recorded in Activity.
-- `--input-json` object: The whole UpdateStorageInput; field flags override its fields
+- `--input-json` JSON, @file or -: The whole UpdateStorageInput; field flags override its fields
 
 ### `warehouse tables columns`
 
 The job's own "don't use" and "reliable from" settings of one table's columns (over every warehouse table it fills), in table and column order; empty when it keeps every source type's.
 
-- `--table-id` string, required
+- `--table-id` string, required: The table's id
 
 ### `warehouse tables day-page`
 
@@ -885,12 +1042,12 @@ One page of a table's days in a range (inclusive; null ends: its history start, 
 
 One page of a table's days in a range (inclusive; null ends: its history start, today), read a page at a time from the database. Sorts: day, table, state, check, rows, lastReadAt; default by stored table, newest day first. Filters: state (DayState words), check (DayCheck words), table (stored table names), noted ("true": the days with the app's own note, refusal). Not searched.
 
-- `--table-id` string, required
-- `--from` string
-- `--to` string
+- `--table-id` string, required: The table's id
+- `--from` string: The first day (YYYY-MM-DD); empty: the table's history start
+- `--to` string: The last day (YYYY-MM-DD); empty: today
 - `--offset` int: How many rows of the whole ordered list come before the page; default 0.
 - `--search` string: Keeps the rows that hold every word of it in the list's searched fields, case ignored; empty keeps every row.
-- `--list-json` object: The whole ListQuery; field flags override its fields
+- `--list-json` JSON, @file or -: The whole ListQuery; field flags override its fields
 
 Paged: --all follows every page, --limit N stops after N items.
 
@@ -900,23 +1057,23 @@ The days of a table's stored tables in a range (inclusive; null ends: its histor
 
 The days of a table's stored tables in a range (inclusive; null ends: its history start, today), newest first per stored table. At most 1200 days.
 
-- `--table-id` string, required
-- `--from` string
-- `--to` string
+- `--table-id` string, required: The table's id
+- `--from` string: The first day (YYYY-MM-DD); empty: the table's history start
+- `--to` string: The last day (YYYY-MM-DD); empty: today
 
-### `warehouse tables get ID`
+### `warehouse tables get`
 
 One of the workspace's job tables whole (a table's sheet): its state, runs, stored tables with where their files and warehouse tables are, rotation, availability and options.
 
-- `ID` (position 1) string, required
+- `--id` string, required: The table's id
 
 ### `warehouse tables read-again`
 
 Read a table's data again when it has no days to name: BY_CHANGE reads everything again (a full read), WHOLE reads it now, DAILY_COPY makes today's copy again; runs now.
 
-Read a table's data again when it has no days to name: BY_CHANGE reads everything again (a full read), WHOLE reads it now, DAILY_COPY makes today's copy again; runs now. Refused (request.invalid) for BY_DAY data (rereadTable).
+Read a table's data again when it has no days to name: BY_CHANGE reads everything again (a full read), WHOLE reads it now, DAILY_COPY makes today's copy again; runs now. Refused (request.invalid) for BY_DAY data (`warehouse tables reread`).
 
-- `--table-id` string, required
+- `--table-id` string, required: The table's id
 
 ### `warehouse tables reread`
 
@@ -924,20 +1081,36 @@ Read a table's days from..to again (inclusive) and run now.
 
 Read a table's days from..to again (inclusive) and run now. Frozen days (older than the platform keeps) are skipped unless frozen is true, a person's explicit override; a re-read that would lose more than a tenth of a frozen day's rows is still refused and the day keeps its data.
 
-- `--table-id` string, required
-- `--from` string, required
-- `--to` string, required
-- `--frozen` bool
+- `--table-id` string, required: The table's id
+- `--from` string, required: The first day to read again (YYYY-MM-DD)
+- `--to` string, required: The last day to read again (YYYY-MM-DD), inclusive
+- `--frozen` bool: Also read the frozen days (older than the platform keeps); asks first
+
+Asks before running; pass --yes without a terminal (else exit 10).
 
 ### `warehouse tables run`
 
 Run one table now.
 
-- `--table-id` string, required
+- `--table-id` string, required: The table's id
+
+### `warehouse version`
+
+Print the version
+
+```
+warehouse version
+```
+
+```
+warehouse version -o json
+```
 
 ### `warehouse whoami`
 
 Show the API key in use: its name, role, workspace and expiry
+
+The key that made this request; null for a signed-in person. Works with any key (read or write).
 
 ```
 warehouse whoami
@@ -953,16 +1126,16 @@ One page of the rows a re-key (version) could not hash again.
 
 One page of the rows a re-key (version) could not hash again. Sorts: day, table, rows; default newest day first. Filters: table (table ids). Searched: table, reason.
 
-- `--version` int, required
+- `--version` int, required: The re-key's version (workspace hash-rekeys lists them)
 - `--offset` int: How many rows of the whole ordered list come before the page; default 0.
 - `--search` string: Keeps the rows that hold every word of it in the list's searched fields, case ignored; empty keeps every row.
-- `--list-json` object: The whole ListQuery; field flags override its fields
+- `--list-json` JSON, @file or -: The whole ListQuery; field flags override its fields
 
 Paged: --all follows every page, --limit N stops after N items.
 
 ### `warehouse workspace hash-rekeys`
 
-The workspace's re-keys of its hash key, newest first (rekeyHashes).
+The workspace's re-keys of its hash key, newest first (`warehouse workspace rekey-hashes`).
 
 ### `warehouse workspace pause`
 
@@ -975,13 +1148,17 @@ Set how long raw answers are kept; the next daily upkeep applies it (request.inv
 - `--days` int, required: 0 keeps raw answers without personal data for ever; else 1 to RawRetention.maxDays.
 - `--personal-days` int, required: 0 keeps raw answers with personal data for ever; else 1 to RawRetention.maxDays.
 - `--delete-behind-current` bool, required: True lets days delete also the raw answers behind the current data.
-- `--input-json` object: The whole RawRetentionInput; field flags override its fields
+- `--input-json` JSON, @file or -: The whole RawRetentionInput; field flags override its fields
+
+Asks before running; pass --yes without a terminal (else exit 10).
 
 ### `warehouse workspace rekey-hashes`
 
 Replace the workspace's key for columns stored as a keyed hash ("personal": "hash"): every read hashes with the new key at once, and a job makes every stored hash again under it from the raw answers it was read from; a hash whose raw answers are gone is set to null and listed in the re-key's gaps.
 
-Replace the workspace's key for columns stored as a keyed hash ("personal": "hash"): every read hashes with the new key at once, and a job makes every stored hash again under it from the raw answers it was read from; a hash whose raw answers are gone is set to null and listed in the re-key's gaps. Follow it with hashRekeys. Owners and admins only: a plain member is refused (workspace.role_required). Refused (request.invalid) when the workspace has no key yet or a re-key of it is running; a FAILED re-key is continued instead of a new one.
+Replace the workspace's key for columns stored as a keyed hash ("personal": "hash"): every read hashes with the new key at once, and a job makes every stored hash again under it from the raw answers it was read from; a hash whose raw answers are gone is set to null and listed in the re-key's gaps. Follow it with `warehouse workspace hash-rekeys`. Owners and admins only: a plain member is refused (workspace.role_required). Refused (request.invalid) when the workspace has no key yet or a re-key of it is running; a FAILED re-key is continued instead of a new one.
+
+Asks before running; pass --yes without a terminal (else exit 10).
 
 ### `warehouse workspace resume`
 
@@ -995,7 +1172,15 @@ Get workspace settings
 
 Set the IANA zone schedules run in ("" for UTC).
 
-- `--time-zone` string, required
+- `--time-zone` string, required: An IANA time zone such as Europe/Oslo; empty for UTC
+
+### `warehouse workspace usage`
+
+The workspace's own usage per month (its Settings, Usage): months as appUsage.
+
+The workspace's own usage per month (its Settings, Usage): months as appUsage. The workspace's owners and admins, and its API keys (read keys included).
+
+- `--months` list of string: Months written 2026-12 (comma-separated, or repeat the flag; at most 24); none is this month and the one before (UTC)
 
 ## Output
 
@@ -1022,3 +1207,4 @@ An error is one JSON line on stderr: {"code","message","exit","path","requestId"
 - 11: partial
 - 130: interrupted
 - 64: invalid_input
+- 65: signin_wait_over
