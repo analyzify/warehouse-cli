@@ -4,7 +4,7 @@
 
 Sign-in, the server address and the app's own flags are described by `warehouse --help`.
 Every command below prints JSON when piped; every error, the app's own commands' too, is one JSON line on stderr; exit codes are listed at the end.
-The commands below never prompt when stdin is not a terminal: pass --yes for commands that ask, and secrets through their --<flag>-stdin flag.
+The commands below never prompt when stdin is not a terminal: pass --yes (every command takes it; it does nothing where nothing asks), and secrets through their --<flag>-stdin flag.
 
 ## Flags of every generated command
 
@@ -14,7 +14,7 @@ The commands below never prompt when stdin is not a terminal: pass --yes for com
 - `--select`: GraphQL selection that replaces the default (commands whose answer has fields)
 - `--all`: follow every page (paged commands)
 - `--limit`: stop after N items (paged commands)
-- `-y, --yes`: answer yes to confirmations (commands that confirm)
+- `-y, --yes`: answer yes to confirmations (every command; does nothing where nothing asks)
 - `--dry-run`: print the request, send nothing
 - `--show-secrets`: print secret fields unmasked (commands with secret fields)
 - `--no-headers`: tables without a header row (commands with tables)
